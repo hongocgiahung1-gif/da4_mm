@@ -7,7 +7,7 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:ital,wght@0,550;0,650;1,450&display=swap');
 *{box-sizing:border-box}
 body{margin:auto;width:min(1216px,92%);background:#f8f6ef;color:#242923;font:15px 'DM Sans','Segoe UI',sans-serif}
-button,input,select,a{font:inherit;color:inherit;background:none;border:none;cursor:pointer;text-decoration:none;padding:7px}
+button,input,a{font:inherit;color:inherit;background:none;border:none;cursor:pointer;text-decoration:none;padding:7px}
 button:hover,a:hover,b,i,#count{color:#aa4025}
 header,nav,form,aside,article,section{display:flex;align-items:center;gap:18px}
 header{min-height:76px;border-bottom:1px solid #d9d7cb;justify-content:space-between}
@@ -22,7 +22,7 @@ input{min-width:0;flex:1;cursor:text}
 .primary{background:#aa4025;color:white;padding:13px 19px;border-radius:5px}
 .primary:hover{color:white;background:#863018}
 aside{margin-top:14px;font-size:13px;gap:8px;flex-wrap:wrap}
-aside button,select{border:1px solid #bcb9ac;border-radius:20px;padding:6px 12px}
+aside button{border:1px solid #bcb9ac;border-radius:20px;padding:6px 12px}
 aside button:hover{color:#eec69b}
 section{margin:38px 0 18px;flex-wrap:wrap;gap:10px}
 section div{margin-right:auto}h2{font-size:38px}
@@ -39,7 +39,7 @@ footer{text-align:center;padding:34px}
 @media(max-width:700px){#hero{background-size:cover,cover;background-position:center;background-blend-mode:normal,soft-light;padding:32px 18px}article{grid-template-columns:24px minmax(0,1fr) 55px 36px;gap:4px;padding-inline:0}article>small{display:none}.title{font-size:18px}section div{width:100%}h2{font-size:30px}aside{gap:4px}aside button{padding:5px}form button.primary{padding:12px}}
 </style>
 <header><strong><i>◉</i> Movie<b>Match</b></strong>
-<nav><a href="./">Khám phá</a><button onclick="browse()">Thư viện phim</button><button onclick="browse();genre.focus()">Bộ lọc</button><button onclick="browse('saved')">Yêu thích <b id="count"></b></button><button onclick="suggest()">Gợi ý cho bạn</button><a href="http://127.0.0.1:8404/docs" target="_blank" rel="noopener">API ↗</a></nav></header>
+<nav><a href="./">Khám phá</a><button onclick="browse()">Thư viện phim</button><button onclick="browse('saved')">Yêu thích <b id="count"></b></button><button onclick="suggest()">Gợi ý cho bạn</button></nav></header>
 <div id="hero">
 <h1>Khám phá<br><em>phim tương tự</em></h1>
 <p>Chọn một bộ phim bạn thích để tìm những bộ phim có cùng gu khán giả hoặc nội dung.</p>
@@ -48,12 +48,11 @@ footer{text-align:center;padding:34px}
 </div>
 <div id="detail" hidden></div>
 <section><div><h2>Thư viện phim</h2><small id="summary" aria-live="polite">Đang tải danh mục…</small></div>
-<select id="genre" aria-label="Thể loại"><option value="">Thể loại</option></select>
-<select id="year" aria-label="Năm ra mắt"><option value="">Năm ra mắt</option></select></section>
+</section>
 <main></main>
 <footer><button class="primary" id="more" hidden>Xem thêm ↓</button><p style="margin:24px auto">MovieMatch · DA4 · MovieLens / GroupLens</p></footer>
 <script>
-const $=s=>document.querySelector(s), input=$('input'),genre=$('#genre'),year=$('#year'),detail=$('#detail')
+const $=s=>document.querySelector(s), input=$('input'),detail=$('#detail')
 const saved=new Set(JSON.parse(localStorage.getItem('da4.saved')||'[]'))
 const date=m=>m.title.match(/\((\d{4})\)$/)?.[1]||''
 const nameOf=m=>m.title.replace(/\s*\(\d{4}\)$/,'').replace(/^(.*), (The|A|An)$/,'$2 $1')
@@ -70,7 +69,6 @@ function add(parent,tag,text,cls=''){
 function render(){
  $('#count').textContent=saved.size
  const rows=source.filter(m=>(mode!=='saved'||saved.has(m.id))&&
- (!year.value||date(m)===year.value)&&(!genre.value||m.genres.split('|').includes(genre.value))&&
  (mode||[m.title,nameOf(m),m.tags].join(' ').toLowerCase().includes(input.value.trim().toLowerCase())))
  $('#summary').textContent=rows.length?rows.length.toLocaleString('vi')+' phim · Chọn tên phim để xem gợi ý':mode==='saved'&&!saved.size?'Nhấn ♡ để lưu phim yêu thích.':'Không có phim phù hợp.'
  $('main').replaceChildren()
@@ -93,7 +91,7 @@ function render(){
  $('#more').hidden=rows.length<=limit
 }
 function reset(view,title){
- request++;mode=view;limit=15;genre.value=year.value=''
+ request++;mode=view;limit=15
  $('#hero').hidden=!!view;detail.hidden=true
  $('h2').textContent=title
 }
@@ -125,13 +123,11 @@ async function suggest(movie){
 }
 $('form').onsubmit=e=>{e.preventDefault();limit=15;render();$('section').scrollIntoView()}
 document.querySelectorAll('aside button').forEach(b=>b.onclick=()=>{input.value=b.textContent;$('form').requestSubmit()})
-genre.onchange=year.onchange=input.oninput=()=>{limit=15;render()}
+input.oninput=()=>{limit=15;render()}
 $('#more').onclick=()=>{limit+=15;render()}
 get().then(data=>{
  movies=data
- for(const g of [...new Set(data.flatMap(m=>m.genres.split('|')))].sort())add(genre,'option',g)
- for(const y of [...new Set(data.map(date))].sort().reverse())if(y)add(year,'option',y)
  if(!mode||mode==='saved'){source=movies;render()}
-}).catch(()=>$('#summary').textContent='Không kết nối được API DA4 ở cổng 8404.')
+}).catch(()=>$('#summary').textContent='Không tải được thư viện phim. Vui lòng thử lại.')
 </script>
 </html>
