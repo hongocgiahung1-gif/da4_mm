@@ -191,7 +191,7 @@ async function start(){
  if(!res.ok)throw Error('API')
  const {url,key}=await res.json()
  const {createClient}=window.supabase
- auth=createClient(url,key)
+ auth=createClient(url,key).auth
  auth.onAuthStateChange((event,session)=>{
   if(storageKey&&(!session||storageKey!=='da4.saved.'+session.user.id))location.reload()
  })
