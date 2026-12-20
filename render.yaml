@@ -13,5 +13,5 @@ services:
   - type: web
     name: da4-mm-hgh
     runtime: static
-    buildCommand: echo "MovieMatch DA4"
+    buildCommand: npm install --no-save --ignore-scripts @supabase/supabase-js@2.120.1 && cp node_modules/@supabase/supabase-js/dist/umd/supabase.js frontend/supabase.js
     staticPublishPath: ./frontend
