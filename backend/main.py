@@ -51,10 +51,12 @@ def user(authorization: str = Header(default="")):
 
 
 @app.get("/movies", dependencies=[Depends(user)])
+@app.get("/guest/movies")
 def movies():
     return query("SELECT * FROM da4_movies ORDER BY votes DESC,id")
 
 @app.get("/movies/{movie_id}/similar", dependencies=[Depends(user)])
+@app.get("/guest/movies/{movie_id}/similar")
 def similar(movie_id:int):
     if not query("SELECT id FROM da4_movies WHERE id=?", (movie_id,)):
         raise HTTPException(404,"Không tìm thấy phim")
