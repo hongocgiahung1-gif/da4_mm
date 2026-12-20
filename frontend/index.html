@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MovieMatch · DA4</title>
+<style>
+body{background:#10121a;color:white;font:16px system-ui;width:min(92%,1180px);margin:auto}
+nav{display:flex;gap:14px;flex-wrap:wrap;padding:24px 0;align-items:center}
+b,small{color:#ffd063}b{font-size:25px;margin-right:auto}
+button,input,select{border:none;font:inherit;padding:12px;background:#252936;color:white;border-radius:10px;cursor:pointer}
+input{width:min(80%,320px)}section{background:radial-gradient(circle at 95% 120%,#c88a48,#483355 35%,#1c2436 75%);padding:5%;border-radius:18px}
+h1{font-size:clamp(28px,5vw,58px);margin:12px 0;max-width:820px;line-height:1.1}
+p{color:#ced1dc}section button,#more{background:#ffd063;color:#151515;font-weight:bold}
+h2{border-left:4px solid #ffd063;padding-left:14px;margin:32px 0 20px}
+main{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(158px,43%),1fr));gap:26px 16px}
+main button{background:none;padding:0;text-align:left;align-self:start;font-weight:bold}
+figure{margin:0 0 12px;position:relative;overflow:hidden;aspect-ratio:2/3;border-radius:12px;display:grid;place-items:center;text-align:center;font:700 20px Georgia}
+img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:.25s}
+button:hover img{transform:scale(1.05)}span{position:absolute;top:10px;left:8px;background:#101219e6;color:#ffd063;padding:6px;border-radius:6px;font: bold 13px system-ui}
+small{display:block;margin-top:6px}footer{text-align:center;padding:32px;color:#aaa}
+</style>
+<nav><b>▶ MovieMatch</b><button onclick="home()">Trang chủ</button><select aria-label="Thể loại"><option value="">Tất cả thể loại</option></select><input type=search placeholder="Tìm tên phim, năm hoặc thẻ…"></nav>
+<section></section><h2>Đang tải phim…</h2><main></main>
+<footer><button id=more hidden>Xem thêm</button><p>DA4 · MovieLens Latest Small · GroupLens</p></footer>
+<script>
+const api='http://127.0.0.1:8404', $=s=>document.querySelector(s)
+const q=$('input'), genre=$('select'), hero=$('section'), grid=$('main'), more=$('#more')
+let all=[], list=[], limit=24, version=0
+async function get(path){
+ const res=await fetch(api+path)
+ if(!res.ok)throw Error(res.status)
+ return res.json()
+}
+function add(parent,tag,text){
+ const node=document.createElement(tag)
+ node.textContent=text
+ parent.append(node)
+ return node
+}
+function feature(m,detail){
+ hero.replaceChildren()
+ add(hero,'small',detail?'PHIM ĐÃ CHỌN':'PHIM NỔI BẬT   /   DA4')
+ add(hero,'h1',m.title)
+ add(hero,'p','★ '+m.rating+' / 5   ·   '+m.votes+' đánh giá   ·   '+m.genres.split('|').join(' • '))
+ if(detail && m.tags)add(hero,'p',m.tags)
+ add(hero,'button',detail?'← Khám phá tiếp':'Tìm phim tương tự →').onclick=detail?home:()=>pick(m)
+}
+function render(){
+ grid.replaceChildren()
+ for(const m of list.slice(0,limit)){
+  const card=add(grid,'button',''), f=add(card,'figure',m.title)
+  f.style.background='linear-gradient(145deg,hsl('+m.id%360+' 46% 42%),#171928)'
+  const img=add(f,'img','')
+  img.alt='';img.loading='lazy';img.onerror=()=>img.remove()
+  img.src='https://images.metahub.space/poster/medium/tt'+m.imdb+'/img'
+  add(f,'span','★ '+m.rating)
+  card.append(m.title)
+  add(card,'small',m.shared? 'Tương đồng '+m.score.toFixed(3)+' · '+m.shared+' người chung':m.genres.split('|')[0])
+  card.onclick=()=>pick(m)
+ }
+ more.hidden=list.length<=limit
+}
+function search(){
+ version++;limit=24
+ list=all.filter(m=>(!genre.value||m.genres.split('|').includes(genre.value))&&(m.title+' '+m.tags).toLowerCase().includes(q.value.trim().toLowerCase()))
+ hero.hidden=!list.length
+ if(list.length)feature(list[0],false)
+ $('h2').textContent=list.length?'Khám phá phim · '+list.length:'Không có phim phù hợp'
+ render()
+}
+function home(){q.value=genre.value='';search();scrollTo(0,0)}
+async function pick(m){
+ const request=++version
+ feature(m,true);scrollTo(0,0);grid.replaceChildren();more.hidden=true
+ $('h2').textContent='Đang tìm gợi ý…'
+ try{
+  const result=await get('/movies/'+m.id+'/similar')
+  if(request!==version)return
+  list=result
+  $('h2').textContent=list.length?'Có thể bạn cũng thích':'Chưa đủ đánh giá chung'
+  render()
+ }catch{if(request===version)$('h2').textContent='Không tải được gợi ý. Vui lòng thử lại.'}
+}
+more.onclick=()=>{limit+=24;render()}
+get('/movies').then(data=>{
+ all=data
+ for(const g of [...new Set(all.flatMap(m=>m.genres.split('|')))].sort())add(genre,'option',g)
+ q.oninput=genre.onchange=search
+ search()
+}).catch(()=>{$('h2').textContent='Không kết nối được API ở cổng 8404. Hãy khởi động backend và tải lại trang.'})
+</script>
+</html>
