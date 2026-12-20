@@ -37,9 +37,26 @@ footer{text-align:center;padding:34px}
 [hidden]{display:none}
 @media(max-width:960px){header{flex-direction:column;align-items:start;padding:16px 0;gap:8px}nav{flex-wrap:wrap;gap:3px;font-size:14px}}
 @media(max-width:700px){#hero{background-size:cover,cover;background-position:center;background-blend-mode:normal,soft-light;padding:32px 18px}article{grid-template-columns:24px minmax(0,1fr) 55px 36px;gap:4px;padding-inline:0}article>small{display:none}.title{font-size:18px}section div{width:100%}h2{font-size:30px}aside{gap:4px}aside button{padding:5px}form button.primary{padding:12px}}
+
+#login{margin:9vh auto;padding:clamp(24px,5vw,60px);background:linear-gradient(90deg,#101914 28%,#10191466),url(https://hmnc-da4-mm-frontend.onrender.com/assets/projector.webp) center/cover #101914;border-radius:16px;color:#fff8e9}
+#login form{display:grid;gap:16px;padding:28px;margin-top:25px;max-width:420px}
+#login input{display:block;width:100%;padding:12px;border:1px solid #ccc6b8;border-radius:6px;margin-top:6px;box-sizing:border-box}
+#notice{margin:0;color:#96391e;font-size:14px}
 </style>
+<div id="login">
+<strong>◉ MovieMatch · DA4</strong>
+<h1 style="margin-top:28px">Đăng nhập</h1>
+<p>Khám phá phim và lưu những bộ phim bạn yêu thích.</p>
+<form id="credentials" method="post">
+<label>Email<input id="email" type="email" autocomplete="email" placeholder="ban@example.com" required></label>
+<label>Mật khẩu<input id="password" type="password" autocomplete="current-password" required></label>
+<button class="primary" disabled>Đăng nhập</button>
+<button type="button" id="switch">Chưa có tài khoản? Đăng ký</button>
+<p role="status" id="notice">Đang kết nối…</p>
+</form></div>
+<div id="library" hidden>
 <header><strong><i>◉</i> Movie<b>Match</b></strong>
-<nav><a href="./">Khám phá</a><button onclick="browse()">Thư viện phim</button><button onclick="browse('saved')">Yêu thích <b id="count"></b></button><button onclick="suggest()">Gợi ý cho bạn</button></nav></header>
+<nav><a href="./">Khám phá</a><button onclick="browse()">Thư viện phim</button><button onclick="browse('saved')">Yêu thích <b id="count"></b></button><button onclick="suggest()">Gợi ý cho bạn</button><button id="logout">Đăng xuất</button></nav></header>
 <div id="hero">
 <h1>Khám phá<br><em>phim tương tự</em></h1>
 <p>Chọn một bộ phim bạn thích để tìm những bộ phim có cùng gu khán giả hoặc nội dung.</p>
@@ -51,14 +68,19 @@ footer{text-align:center;padding:34px}
 </section>
 <main></main>
 <footer><button class="primary" id="more" hidden>Xem thêm ↓</button><p style="margin:24px auto">MovieMatch · DA4 · MovieLens / GroupLens</p></footer>
+</div>
 <script>
-const $=s=>document.querySelector(s), input=$('input'),detail=$('#detail')
-const saved=new Set(JSON.parse(localStorage.getItem('da4.saved')||'[]'))
+const $=s=>document.querySelector(s), input=$('#hero input'),detail=$('#detail')
+const api=['localhost','127.0.0.1'].includes(location.hostname)?'http://127.0.0.1:8404':'https://da4-mm-hgh-api.onrender.com'
+let auth, storageKey, saved=new Set(), signup=false
 const date=m=>m.title.match(/\((\d{4})\)$/)?.[1]||''
 const nameOf=m=>m.title.replace(/\s*\(\d{4}\)$/,'').replace(/^(.*), (The|A|An)$/,'$2 $1')
 let movies=[],source=[],mode='',limit=15,request=0
 async function get(path=''){
- const r=await fetch('http://127.0.0.1:8404/movies'+path)
+ const {data:{session}}=await auth.getSession()
+ if(!session)throw Error()
+ const r=await fetch(api+'/movies'+path,{headers:{Authorization:'Bearer '+session.access_token}})
+ if(r.status===401)await auth.signOut({scope:'local'})
  if(!r.ok)throw Error()
  return r.json()
 }
@@ -84,7 +106,7 @@ function render(){
   heart.ariaLabel=(saved.has(m.id)?'Bỏ lưu ':'Lưu ')+m.title
   heart.onclick=()=>{
    if(saved.has(m.id))saved.delete(m.id);else saved.add(m.id)
-   localStorage.setItem('da4.saved',JSON.stringify([...saved]))
+   localStorage.setItem(storageKey,JSON.stringify([...saved]))
    if(mode==='personal')suggest();else render()
   }
  })
@@ -121,13 +143,62 @@ async function suggest(movie){
   source=[...best.values()];render()
  }catch{if(id===request)$('#summary').textContent='Không tải được gợi ý.'}
 }
-$('form').onsubmit=e=>{e.preventDefault();limit=15;render();$('section').scrollIntoView()}
-document.querySelectorAll('aside button').forEach(b=>b.onclick=()=>{input.value=b.textContent;$('form').requestSubmit()})
+$('#hero form').onsubmit=e=>{e.preventDefault();limit=15;render();$('section').scrollIntoView()}
+document.querySelectorAll('aside button').forEach(b=>b.onclick=()=>{input.value=b.textContent;$('#hero form').requestSubmit()})
 input.oninput=()=>{limit=15;render()}
 $('#more').onclick=()=>{limit+=15;render()}
-get().then(data=>{
+function enter(session){
+ if(storageKey)return
+ storageKey='da4.saved.'+session.user.id
+ saved=new Set(JSON.parse(localStorage.getItem(storageKey)||'[]'))
+ $('#login').hidden=true
+ $('#library').hidden=false
+ get().then(data=>{
  movies=data
  if(!mode||mode==='saved'){source=movies;render()}
 }).catch(()=>$('#summary').textContent='Không tải được thư viện phim. Vui lòng thử lại.')
+}
+const notice=$('#notice'), submit=$('#credentials button')
+$('#switch').onclick=()=>{
+ signup=!signup
+ submit.textContent=$('#login h1').textContent=signup?'Đăng ký':'Đăng nhập'
+ $('#password').autocomplete=signup?'new-password':'current-password'
+ $('#switch').textContent=signup?'Đã có tài khoản? Đăng nhập':'Chưa có tài khoản? Đăng ký'
+}
+$('#credentials').onsubmit=async e=>{
+ e.preventDefault()
+ if(!auth)return
+ submit.disabled=true
+ notice.textContent='Đang xử lý…'
+ try{
+  const credentials={email:$('#email').value.trim(),password:$('#password').value}
+  const {data,error}=signup?await auth.signUp({...credentials,options:{emailRedirectTo:location.origin}}):await auth.signInWithPassword(credentials)
+  if(error)throw error
+  $('#password').value=''
+  if(data.session)enter(data.session)
+  else notice.textContent='Kiểm tra email để xác nhận tài khoản rồi đăng nhập.'
+ }catch{notice.textContent=signup?'Không thể đăng ký. Kiểm tra email và độ dài mật khẩu.':'Không thể đăng nhập. Kiểm tra email, mật khẩu và xác nhận tài khoản.'}
+ finally{submit.disabled=false}
+}
+$('#logout').onclick=async()=>{
+ const {error}=await auth.signOut({scope:'local'})
+ if(error)alert('Không thể đăng xuất. Vui lòng thử lại.')
+ else location.reload()
+}
+async function start(){
+ const res=await fetch(api+'/config')
+ if(!res.ok)throw Error()
+ const {url,key}=await res.json()
+ const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm')
+ auth=createClient(url,key)
+ auth.onAuthStateChange((event,session)=>{
+  if(storageKey&&(!session||storageKey!=='da4.saved.'+session.user.id))location.reload()
+ })
+ const {data:{session}}=await auth.getSession()
+ if(session)enter(session)
+ notice.textContent=''
+ submit.disabled=false
+}
+start().catch(()=>notice.textContent='Chưa kết nối được dịch vụ đăng nhập. Vui lòng tải lại trang.')
 </script>
 </html>
