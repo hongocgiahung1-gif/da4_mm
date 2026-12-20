@@ -27,6 +27,6 @@ Mặc định dùng da4.db. Để dùng PostgreSQL, đặt DA4_DATABASE_URL cho 
 
 Render đồng bộ render.yaml từ main. Static Site tự cài thư viện Supabase, Web Service dựng SQLite từ MovieLens trong bước build. Không sửa dữ liệu trên ổ tạm của Render.
 
-Chọn Đăng ký, xác nhận email nếu được yêu cầu và đăng nhập. Supabase quản lý tài khoản. Phim yêu thích nằm trong localStorage riêng từng người dùng trên mỗi trình duyệt. API yêu cầu Bearer token cho /movies và /movies/{id}/similar. /config chỉ trả URL Supabase và khóa publishable công khai. Không đưa khóa bí mật hay service_role vào frontend hoặc Git.
+Chọn Đăng ký, xác nhận email nếu được yêu cầu và đăng nhập. Supabase quản lý tài khoản. Phim yêu thích của tài khoản được lưu tại public.da4_favorites trên Supabase. Khi đăng nhập, trình duyệt nhập danh sách cũ theo ID người dùng và xóa bản cũ sau khi đồng bộ thành công. Khách chỉ lưu trong sessionStorage của tab và dùng API /guest/movies. Khi đổi dự án Supabase, chạy backend/favorites.sql một lần trong SQL Editor trước khi sử dụng. API yêu cầu Bearer token cho /movies và /movies/{id}/similar. /config chỉ trả URL Supabase và khóa publishable công khai. Không đưa khóa bí mật hay service_role vào frontend hoặc Git.
 
 Muốn đổi dự án Auth, đặt SUPABASE_URL và SUPABASE_PUBLISHABLE_KEY ở backend và đặt Site URL của Supabase thành URL frontend. Nếu đổi tên dịch vụ backend, cập nhật api trong frontend/index.html.
