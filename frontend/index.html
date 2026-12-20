@@ -79,7 +79,53 @@ footer{text-align:center;padding:34px}
 const $=s=>document.querySelector(s), input=$('#hero input'),detail=$('#detail')
 const api=['localhost','127.0.0.1'].includes(location.hostname)?'http://127.0.0.1:8404':'https://da4-mm-hgh-api.onrender.com'
 let auth, storageKey, saved=new Set(), signup=false
-let guest=false
+let guest=false, client, accountId, ready=false
+const writing=new Set()
+function favorites(){return client.from('da4_favorites')}
+async function loadSaved(){
+ if(guest)return new Set(JSON.parse(sessionStorage.getItem(storageKey)||'[]'))
+ const old=localStorage.getItem(storageKey)
+ if(old){
+  const ids=[...new Set(JSON.parse(old))].filter(id=>Number.isInteger(id)&&id>0)
+  if(ids.length){
+   const rows=ids.map(movie_id=>({user_id:accountId,movie_id}))
+   const {error}=await favorites().upsert(rows,{onConflict:'user_id,movie_id',ignoreDuplicates:true})
+   if(error)throw error
+  }
+  localStorage.removeItem(storageKey)
+ }
+ const result=new Set()
+ for(let offset=0;;offset+=500){
+  const {data,error}=await favorites().select('movie_id').eq('user_id',accountId)
+   .order('created_at').order('movie_id').range(offset,offset+499)
+  if(error)throw error
+  for(const row of data)result.add(row.movie_id)
+  if(data.length<500)return result
+ }
+}
+async function toggleFavorite(id,button){
+ if(!ready||writing.has(id))return
+ writing.add(id)
+ button.disabled=true
+ const remove=saved.has(id)
+ try{
+  if(!guest){
+   const {error}=remove
+    ?await favorites().delete().eq('user_id',accountId).eq('movie_id',id)
+    :await favorites().upsert({user_id:accountId,movie_id:id},{onConflict:'user_id,movie_id',ignoreDuplicates:true})
+   if(error)throw error
+  }
+  const next=new Set(saved)
+  if(remove)next.delete(id);else next.add(id)
+  if(guest)sessionStorage.setItem(storageKey,JSON.stringify([...next]))
+  saved=next
+  writing.delete(id)
+  if(mode==='personal')suggest();else render()
+ }catch{
+  $('#summary').textContent='Chưa lưu được thay đổi. Vui lòng thử lại.'
+  button.disabled=false
+ }finally{writing.delete(id)}
+}
 const date=m=>m.title.match(/\((\d{4})\)$/)?.[1]||''
 const nameOf=m=>m.title.replace(/\s*\(\d{4}\)$/,'').replace(/^(.*), (The|A|An)$/,'$2 $1')
 let movies=[],source=[],mode='',limit=15,request=0
@@ -116,11 +162,8 @@ function render(){
   add(row,'span','★ '+m.rating)
   const heart=add(row,'button',saved.has(m.id)?'♥':'♡','heart')
   heart.ariaLabel=(saved.has(m.id)?'Bỏ lưu ':'Lưu ')+m.title
-  heart.onclick=()=>{
-   if(saved.has(m.id))saved.delete(m.id);else saved.add(m.id)
-   ;(guest?sessionStorage:localStorage).setItem(storageKey,JSON.stringify([...saved]))
-   if(mode==='personal')suggest();else render()
-  }
+  heart.disabled=writing.has(m.id)
+  heart.onclick=()=>toggleFavorite(m.id,heart)
  })
  $('#more').hidden=rows.length<=limit
 }
@@ -168,13 +211,19 @@ function enter(session){
   $('#password').value=''
  }
  storageKey=guest?'da4.guest.saved':'da4.saved.'+session.user.id
- saved=new Set(JSON.parse((guest?sessionStorage:localStorage).getItem(storageKey)||'[]'))
+ accountId=session?.user.id
  $('#login').hidden=true
  $('#library').hidden=false
- get().then(data=>{
- movies=data
- if(!mode||mode==='saved'){source=movies;render()}
-}).catch(()=>$('#summary').textContent='Không tải được thư viện phim. Vui lòng thử lại.')
+ Promise.all([get(),loadSaved()]).then(([data,ids])=>{
+  movies=data
+  saved=ids
+  ready=true
+  if(mode==='personal')suggest()
+  else{source=movies;render()}
+ }).catch(()=>{
+  $('#summary').textContent='Không tải được thư viện hoặc danh sách yêu thích. '
+  add($('#summary'),'button','Thử lại').onclick=()=>location.reload()
+ })
 }
 const notice=$('#notice'), submit=$('#credentials button')
 $('#switch').onclick=()=>{
@@ -216,7 +265,8 @@ async function start(){
  if(!res.ok)throw Error('API')
  const {url,key}=await res.json()
  const {createClient}=window.supabase
- auth=createClient(url,key).auth
+ client=createClient(url,key)
+ auth=client.auth
  auth.onAuthStateChange((event,session)=>{
   if(!guest&&storageKey&&(!session||storageKey!=='da4.saved.'+session.user.id))location.reload()
  })
