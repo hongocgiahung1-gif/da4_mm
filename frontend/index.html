@@ -69,6 +69,7 @@ footer{text-align:center;padding:34px}
 <main></main>
 <footer><button class="primary" id="more" hidden>Xem thêm ↓</button><p style="margin:24px auto">MovieMatch · DA4 · MovieLens / GroupLens</p></footer>
 </div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
 <script>
 const $=s=>document.querySelector(s), input=$('#hero input'),detail=$('#detail')
 const api=['localhost','127.0.0.1'].includes(location.hostname)?'http://127.0.0.1:8404':'https://da4-mm-hgh-api.onrender.com'
@@ -187,9 +188,9 @@ $('#logout').onclick=async()=>{
 }
 async function start(){
  const res=await fetch(api+'/config')
- if(!res.ok)throw Error()
+ if(!res.ok)throw Error('API')
  const {url,key}=await res.json()
- const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm')
+ const {createClient}=window.supabase
  auth=createClient(url,key)
  auth.onAuthStateChange((event,session)=>{
   if(storageKey&&(!session||storageKey!=='da4.saved.'+session.user.id))location.reload()
@@ -199,6 +200,6 @@ async function start(){
  notice.textContent=''
  submit.disabled=false
 }
-start().catch(()=>notice.textContent='Chưa kết nối được dịch vụ đăng nhập. Vui lòng tải lại trang.')
+start().catch(err=>{notice.textContent=!window.supabase?'Chưa tải được thư viện Supabase.':err.message==='API'?'Máy chủ đang khởi động. Hãy tải lại trang.':'Không thể kết nối. Hãy tải lại trang.';console.warn(err.name)})
 </script>
 </html>
